@@ -270,12 +270,19 @@ async def _dropbot_connect_userbot():
     session_arg = DROPBOT_SESSION
     try:
         if os.path.isfile(DROPBOT_SESSION):
-            with open(DROPBOT_SESSION, encoding="utf-8", errors="ignore") as f:
-                content = f.read().strip()
-            # StringSession string: lambi, sirf [A-Za-z0-9+/=] chars
-            if len(content) > 100 and all(c in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=" for c in content):
-                session_arg = StringSession(content)
-                logger.info("Userbot session: StringSession file se load hui")
+            with open(DROPBOT_SESSION, "rb") as f:
+                head = f.read(16)
+            if head.startswith(b"SQLite format 3"):
+                # Asli SQLite .session file — Telethon khud kholega
+                logger.info("Userbot session: SQLite .session file")
+            else:
+                # DROPBOT_SESSION_NOV24: Text file — StringSession string
+                # (standard ya URL-safe base64, dono chalte hain: '-' '_' bhi allowed)
+                with open(DROPBOT_SESSION, encoding="utf-8", errors="ignore") as f:
+                    content = f.read().strip()
+                if content:
+                    session_arg = StringSession(content)
+                    logger.info("Userbot session: StringSession file se load hui")
     except Exception as e:
         logger.warning(f"Session file read failed ({e}) — path ko session name mana jayega")
     try:
@@ -302,6 +309,15 @@ async def _dropbot_connect_userbot():
 _CHANNEL_IDS_FILE = os.path.join(DATA_DIR, "channel_ids.json")
 
 _channel_ids = {}
+try:
+    # LOAD_IDS_DEC01: load the saved ids at startup (main bot core.py does
+    # this; dropbot.py never did, so _get_saved_channel_id always returned
+    # None and every resolve fell through to ResolveUsername -> flood-wait).
+    _channel_ids = json.load(open(_CHANNEL_IDS_FILE, encoding="utf-8"))
+    if not isinstance(_channel_ids, dict):
+        _channel_ids = {}
+except Exception:
+    _channel_ids = {}
 
 def _get_saved_channel_id(username):
     try:
@@ -323,9 +339,15 @@ def _dp(name):  # data path helper
     return os.path.join(DATA_DIR, name)
 
 SUPPORTED_CHAINS = {"ethereum": "ETH", "bsc": "BNB", "base": "BASE", "solana": "SOL",
+                    "hyperliquid": "HYPERLIQUID",
+                    "monad": "MONAD",
+                    "elysium": "ELYSIUM",
                     "robinhood": "RH", "ton": "TON", "arc": "ARC"}
 
 CHAIN_TO_DEXPATH = {"SOL": "solana", "ETH": "ethereum", "BNB": "bsc", "BASE": "base",
+                    "HYPERLIQUID": "hyperliquid",
+                    "MONAD": "monad",
+                    "ELYSIUM": "elysium",
                     "RH": "robinhood", "TON": "ton", "ARC": "arc"}
 
 HEADERS = {
@@ -333,7 +355,7 @@ HEADERS = {
     "Accept-Language": "en-US,en;q=0.9",
 }
 
-ETH_CA_PATTERN = re.compile(r'0x[a-fA-F0-9]{64}(?![a-fA-F0-9])|0x[a-fA-F0-9]{40}(?![a-fA-F0-9])')
+ETH_CA_PATTERN = re.compile(r'0x[a-fA-F0-9]{64}(?![a-fA-F0-9])|0x[a-fA-F0-9]{40}(?![a-fA-F0-9])|0x[a-fA-F0-9]{32}(?![a-fA-F0-9])')  # HYPERLIQ_ADDR34_DEC01: Hyperliquid uses 0x+32hex (34 chars)
 
 SOL_CA_PATTERN = re.compile(r'\b[1-9A-HJ-NP-Za-km-z]{32,44}\b')
 
@@ -377,6 +399,9 @@ EMOJI_PACKS = [
             "RH":   5818717423699763201,
             "TON":  5816609367851542120,
             "ARC":  5861777584693453399,
+            "HYPERLIQUID": 5794141595062248002,
+            "MONAD": 5794026919435444232,
+            "ELYSIUM": 5796375416142832264,
         },
     },
     {   # BLUE pack — 11X aur us se upar wali X alerts ke liye.
@@ -401,6 +426,9 @@ EMOJI_PACKS = [
             "RH":   5866254272055747007,
             "TON":  5866181502424850828,
             "ARC":  5866195366579281407,
+            "HYPERLIQUID": 5796387682569430149,
+            "MONAD": 5796146000464716667,
+            "ELYSIUM": 5796195555797377118,
         },
     },
 ]
@@ -420,6 +448,9 @@ DROPPED_CHAIN_EMOJIS = {
     "RH":   5821306460050562617,
     "TON":  5821137045065572054,  # TON drop call emoji
     "ARC":  5861917123885932251,
+    "HYPERLIQUID": 5794211396870741689,
+    "MONAD": 5794211396870741689,
+    "ELYSIUM": 5796689300942758863,
 }
 
 DROPPED_KOL_EMOJI = 5810115394479857144
@@ -472,6 +503,9 @@ DROPPED_CHAIN_EMOJIS_GREEN_PURPLE = {
     "RH":   5929408952939846789,
     "TON":  5821137045065572054,  # fallback: green pack TON (theme me nahi mila)
     "ARC":  5926935975195320004,
+    "HYPERLIQUID": 5793924836652753534,
+    "MONAD": 5794374184721195819,
+    "ELYSIUM": 5796291578381214635,
 }
 
 DROPPED_CHAIN_EMOJIS_ORANGE = {
@@ -483,6 +517,9 @@ DROPPED_CHAIN_EMOJIS_ORANGE = {
     "RH":   5908937223251698020,
     "TON":  5909176702038188137,
     "ARC":  5909125703596516470,
+    "HYPERLIQUID": 5793969895154656314,
+    "MONAD": 5796183555658752108,
+    "ELYSIUM": 5796633178605102827,
 }
 
 _DROPPED_CALL_PACK_GREEN_PURPLE = {
@@ -537,6 +574,9 @@ DROPPED_CHAIN_EMOJIS_RED = {
     "RH":   5816414432170876425,
     "TON":  5816544874622624801,
     "ARC":  5861777584693453399,
+    "HYPERLIQUID": 5794141595062248002,
+    "MONAD": 5794026919435444232,
+    "ELYSIUM": 5796375416142832264,
 }
 
 DROPPED_CHAIN_EMOJIS_GOLDEN = {
@@ -548,6 +588,9 @@ DROPPED_CHAIN_EMOJIS_GOLDEN = {
     "RH":   5875177539059590032,
     "TON":  5875196054663602729,
     "ARC":  5875458004718984647,
+    "HYPERLIQUID": 5796515109954134188,
+    "MONAD": 5796146756378960026,
+    "ELYSIUM": 5796443710417805414,
 }
 
 DROPPED_CHAIN_EMOJIS_BLUE = {
@@ -559,6 +602,9 @@ DROPPED_CHAIN_EMOJIS_BLUE = {
     "RH":   5866254272055747007,
     "TON":  5866181502424850828,
     "ARC":  5866195366579281407,
+    "HYPERLIQUID": 5796387682569430149,
+    "MONAD": 5796146000464716667,
+    "ELYSIUM": 5796195555797377118,
 }
 
 _DROPPED_CALL_PACK_RED = {
@@ -1382,8 +1428,8 @@ def _dex_candidate_chains(ca: str) -> list:
     # address format (0x+64hex) seen on DexScreener chart links — without
     # this, a correctly-extracted Robinhood CA still failed here and fell
     # through to being queried as if it were a Solana address.
-    if ca.startswith("0x") and len(ca) in (42, 66):
-        return ["ethereum", "bsc", "base", "robinhood"]
+    if ca.startswith("0x") and len(ca) in (34, 42, 66):
+        return ["ethereum", "bsc", "base", "robinhood", "hyperliquid", "monad", "elysium"]  # HYPERLIQ_ADDR34_DEC01
     if ca.startswith(("EQ", "UQ")):
         return ["ton"]
     return ["solana"]
@@ -1483,7 +1529,8 @@ _BE_CHAIN = {"SOL": "solana", "ETH": "ethereum", "BNB": "bsc", "BASE": "base"}
 _MO_EVM   = {"ETH": "eth", "BNB": "bsc", "BASE": "base", "ARC": "arc"}
 
 _SLUG_TO_DISP = {"solana": "SOL", "ethereum": "ETH", "eth": "ETH", "bsc": "BNB",
-                 "base": "BASE", "ton": "TON", "robinhood": "RH", "arc": "ARC"}
+                 "base": "BASE", "ton": "TON", "robinhood": "RH", "arc": "ARC",
+                 "hyperliquid": "HYPERLIQUID", "monad": "MONAD", "elysium": "ELYSIUM"}  # HYPERLIQ_ADDR34_DEC01
 
 def _alt_result(chain, symbol, price, mcap, name="", source="", mc_is_fdv=False):
     """Build a dict in the exact shape _parse_dex_pairs() returns.
@@ -1722,7 +1769,7 @@ def _fetch_alt_sources_sync(ca: str):
     # chain with any data — which can be a wrong/unrelated token on a
     # different chain with a very different MC. So for those, try the
     # chain-neutral sources first and treat Birdeye as a last resort there.
-    is_evm_ambiguous = ca.startswith("0x") and len(ca) in (42, 66)
+    is_evm_ambiguous = ca.startswith("0x") and len(ca) in (34, 42, 66)
     order = ((_src_geckoterminal, _src_dexpaprika, _src_birdeye,
               _src_moralis, _src_coinmarketcap) if is_evm_ambiguous else
              (_src_birdeye, _src_geckoterminal, _src_dexpaprika,
@@ -1818,7 +1865,7 @@ def _fetch_entry_sync_uncached(ca: str, chain_guess: str = "SOL", min_liquidity:
     """
     if not ca:
         return None
-    is_evm_ambiguous = ca.startswith("0x") and len(ca) in (42, 66)
+    is_evm_ambiguous = ca.startswith("0x") and len(ca) in (34, 42, 66)
     if not is_evm_ambiguous:
         # Single-chain address (SOL/TON) — Birdeye first is safe and avoids
         # DexScreener's rate-limit problem entirely.
@@ -1930,7 +1977,7 @@ def _confirm_mc_cross_check(ca: str, chain_guess: str = "SOL") -> dict | None:
         alt_res = next((r for r in _alt_cands if (r.get("mcap", 0) or 0) > 0), None) or (_alt_cands[0] if _alt_cands else None)
     dex_mc = (dex_res or {}).get("mcap", 0) or 0
     dex_is_fdv = bool((dex_res or {}).get("_mc_is_fdv"))
-    is_evm_ambiguous = ca.startswith("0x") and len(ca) in (42, 66)
+    is_evm_ambiguous = ca.startswith("0x") and len(ca) in (34, 42, 66)
     if is_evm_ambiguous:
         if dex_mc > 0 and not dex_is_fdv:
             # LIVE_ENTRY_GUARD_NOV12: DexScreener can still be stale/LOW for
@@ -2740,7 +2787,7 @@ def _fetch_gecko_chain(gecko_network: str, dex_chain_key: str, blacklist: set) -
 _LABELED_CA_RE = re.compile(
     r'(?:^|[\s\(\[])(?:ca|c\.a|contract(?:\s*address)?|token(?:\s*address)?|mint|address)'
     r'\s*[:：\-–—=]?\s*'
-    r'`?([1-9A-HJ-NP-Za-km-z]{32,50}|0x[a-fA-F0-9]{64}|0x[a-fA-F0-9]{40})`?',
+    r'`?([1-9A-HJ-NP-Za-km-z]{32,50}|0x[a-fA-F0-9]{64}|0x[a-fA-F0-9]{40}|0x[a-fA-F0-9]{32})`?',  # HYPERLIQ_ADDR34_DEC01
     re.IGNORECASE)
 
 _URL_STRIP_RE = re.compile(r'https?://\S+|(?:www|t)\.me/\S+', re.IGNORECASE)
@@ -2749,7 +2796,7 @@ def _classify_ca(ca):
     """(chain, ca) for a raw address string, or None."""
     if not ca:
         return None
-    if ca.startswith("0x") and len(ca) in (42, 66):
+    if ca.startswith("0x") and len(ca) in (34, 42, 66):
         return ("EVM", ca.lower())
     if re.match(r'^(EQ|UQ)[A-Za-z0-9_-]{46}$', ca):
         return ("TON", ca)
@@ -2790,7 +2837,7 @@ _DEX_LINK_CHAIN_MAP = {
 
 _SOL_TON_ADDR = r'[1-9A-HJ-NP-Za-km-z]{32,50}'
 
-_EVM_ADDR     = r'0x[a-fA-F0-9]{64}(?![a-fA-F0-9])|0x[a-fA-F0-9]{40}(?![a-fA-F0-9])'
+_EVM_ADDR     = r'0x[a-fA-F0-9]{64}(?![a-fA-F0-9])|0x[a-fA-F0-9]{40}(?![a-fA-F0-9])|0x[a-fA-F0-9]{32}(?![a-fA-F0-9])'  # HYPERLIQ_ADDR34_DEC01
 
 _ANY_CA       = rf'({_SOL_TON_ADDR}|{_EVM_ADDR})'
 
@@ -2838,7 +2885,7 @@ def extract_ca_from_links(text):
     def _valid_ca(ca, chain_guess="SOL"):
         """Validate and normalise a CA string. Returns (chain, ca) or None."""
         if not ca: return None
-        if ca.startswith("0x") and len(ca) in (42, 66):
+        if ca.startswith("0x") and len(ca) in (34, 42, 66):
             # 42 = standard EVM (0x+40hex); 66 = Robinhood/"RH" 32-byte
             # address format (0x+64hex) seen on DexScreener chart links.
             return ("EVM", ca.lower())
@@ -3376,8 +3423,17 @@ async def _userbot_send_media_with_emoji(bot_app, chat, file_id, file_type, text
                 suffix = _suffix
                 safe_id = re.sub(r'[^A-Za-z0-9_-]', '', str(file_id))[-64:]
                 tmp_path = os.path.join(_media_cache_dir(), f"{safe_id}{suffix}")
-                tg_file = await bot_app.get_file(file_id)
-                await tg_file.download_to_drive(tmp_path)
+                # DROPBOT_MEDIA_NOV24: main bot ki cache me file pehle se hogi
+                # (uske file_id se download hui thi). Dropbot ka Bot API main
+                # bot ka file_id download nahi kar sakta, is liye main bot ki
+                # cache file seedha use karo — re-download ki zaroorat nahi.
+                _main_cache = os.path.join(DROPBOT_MAIN_DATA_DIR, "media_cache", f"{safe_id}{suffix}")
+                if os.path.exists(_main_cache):
+                    tmp_path = _main_cache
+                    logger.info(f"Media cache hit (main bot): {os.path.basename(tmp_path)}")
+                else:
+                    tg_file = await bot_app.get_file(file_id)
+                    await tg_file.download_to_drive(tmp_path)
                 _MEDIA_FILE_CACHE[file_id] = tmp_path
 
         from telethon.extensions.html import parse as tl_html_parse
@@ -3496,8 +3552,13 @@ async def _prewarm_media_cache(bot_app):
                     suffix = ".mp4" if ftype == "video" else ".jpg"
                     safe_id = re.sub(r"[^A-Za-z0-9_-]", "", str(fid))[-64:]
                     tmp = os.path.join(_media_cache_dir(), f"{safe_id}{suffix}")
-                    tg_file = await bot_app.get_file(fid)
-                    await tg_file.download_to_drive(tmp)
+                    # DROPBOT_MEDIA_NOV24: main bot ki cache pehle check karo.
+                    _main_cache = os.path.join(DROPBOT_MAIN_DATA_DIR, "media_cache", f"{safe_id}{suffix}")
+                    if os.path.exists(_main_cache):
+                        tmp = _main_cache
+                    else:
+                        tg_file = await bot_app.get_file(fid)
+                        await tg_file.download_to_drive(tmp)
                     _MEDIA_FILE_CACHE[fid] = tmp
                 msg = await asyncio.wait_for(
                     userbot_client.send_file("me", tmp, supports_streaming=True), timeout=60)
@@ -3882,6 +3943,9 @@ DROP_DETAILS_CHAIN_EMOJIS = {
     "BNB": 5821408568603058588, "BSC": 5821408568603058588,
     "BASE": 5821088567769701396, "RH": 5821306460050562617,
     "TON": 5821137045065572054, "ARC": 5861917123885932251,
+    "HYPERLIQUID": 5794211396870741689,
+    "MONAD": 5794211396870741689,
+    "ELYSIUM": 5796689300942758863,
 }
 
 _GOPLUS_CHAIN_ID = {"ETH": 1, "BNB": 56, "BSC": 56, "BASE": 8453,
@@ -4284,6 +4348,217 @@ async def rt_enqueue_dropped(bot, channel, msg_id, ca, chain, entry_fmt, symbol)
         "queued_at": time.time(),
     })
 
+# DROPBOT_RETRYPENDING_NOV25: a dropped call skipped for "no dex data"
+# never auto-posted, because this bot has NO monitoring_job to pick the
+# pending record up later (the skip log line promises "will auto-post
+# later" but nothing ever retries it). _retry_pending_once() does one
+# retry pass over every pending record, _rt_retry_pending_loop() runs it
+# every 5 min, and the owner can force one pass right now with
+# /retrypending (see _rt_owner_updates_loop).
+async def _retry_pending_once(bot):
+    """One retry pass over dropped calls skipped for missing dex data.
+
+    For each record with alert_pending + dex_pending, fetch FRESH dex data
+    (same _fetch_entry_sync + _fetch_token_info_fallback_sync path the
+    instant _fetch_and_alert task uses). When full data is available
+    (symbol + real mcap) the record is filled in and the dropped alert is
+    posted via rt_enqueue_dropped with the ORIGINAL msg_id/channel.
+    Still no data -> the record stays pending, never posted as "N/A",
+    never deleted. Returns (retried, posted, still_pending, posted_list,
+    pending_list); the lists hold (channel, symbol, ca) tuples.
+    """
+    _pending = [(k, c) for k, c in list(tracked_calls.items())
+                if c.get("alert_pending") and c.get("dex_pending")]
+    if not _pending:
+        return (0, 0, 0, [], [])
+    _posted, _still = [], []
+    for _key, _rec in _pending:
+        _chan = _rec.get("channel", "")
+        _ca = _rec.get("ca", "")
+        _msg_id = str(_rec.get("msg_id", ""))
+        _chain_guess = _rec.get("chain", "SOL") or "SOL"
+        try:
+            _invalidate_dex_cache(_ca)
+            try:
+                _dex = await asyncio.wait_for(
+                    asyncio.to_thread(_fetch_entry_sync, _ca, _chain_guess, 0),
+                    timeout=8)
+            except Exception:
+                _dex = None
+            # Fallback fills a missing symbol / MC (Jupiter / Pump.fun / Gecko).
+            if not (_dex and _dex.get("symbol") and (_dex.get("mcap", 0) or 0) > 0):
+                try:
+                    _fb = await asyncio.wait_for(
+                        asyncio.to_thread(_fetch_token_info_fallback_sync, _ca,
+                                          (_dex.get("chain") if _dex and _dex.get("chain") else _chain_guess)),
+                        timeout=8)
+                except Exception:
+                    _fb = None
+                if _fb:
+                    if _dex is None:
+                        _dex = {"chain": _chain_guess, "mcap": 0, "mcap_fmt": "N/A",
+                                "price": 0, "symbol": ""}
+                    if _fb.get("symbol") and not _dex.get("symbol"):
+                        _dex["symbol"] = _fb["symbol"]
+                    if _fb.get("mcap", 0) > 0 and not (_dex.get("mcap", 0) or 0) > 0:
+                        _dex["mcap"] = _fb["mcap"]
+                        _dex["mcap_fmt"] = _fb.get("mcap_fmt") or fmt_mc(_fb["mcap"])
+                        if _fb.get("price") and not _dex.get("price"):
+                            _dex["price"] = _fb["price"]
+                    if _fb.get("chain") and _dex.get("chain") in (_chain_guess, "EVM", None):
+                        _dex["chain"] = _fb["chain"]
+            _full = bool(_dex and _dex.get("symbol") and (_dex.get("mcap", 0) or 0) > 0)
+            if not _full:
+                logger.info(f"retrypending: still no dex data, stays pending: "
+                            f"@{_chan} ca={_ca[:12]}...")
+                _still.append((_chan, _dex.get("symbol", "") if _dex else "", _ca))
+                continue
+            # Full data: fill the record the same way _fetch_and_alert does.
+            _live_mc = _dex.get("mcap", 0) or 0
+            _hint_mc = _rec.get("post_mc_hint", 0) or 0
+            _entry_mc, _src = _reconcile_entry_mc(
+                _hint_mc, _live_mc, live_is_fdv=bool(_dex.get("_mc_is_fdv")))
+            _entry_price = _dex.get("price", 0) or 0
+            # Pair-address CA -> resolved token mint (same correction as the
+            # instant path). If the resolved mint is already tracked under
+            # another key for this channel, drop this duplicate instead.
+            _final_ca = _ca
+            _resolved = _dex.get("resolved_ca")
+            if _resolved and str(_resolved).lower() != str(_ca).lower():
+                _dup = None
+                for _k2, _c2 in list(tracked_calls.items()):
+                    if (_k2 != _key and _c2.get("channel") == _chan
+                            and str(_c2.get("ca", "")).lower() == str(_resolved).lower()):
+                        _dup = _k2
+                        break
+                if _dup:
+                    logger.info(f"retrypending: resolved pair->token already tracked as {_dup} - "
+                                f"dropping duplicate {_key} @{_chan}")
+                    tracked_calls.pop(_key, None)
+                    _save_tracked()
+                    continue
+                _final_ca = _resolved
+            # The entry is the CURRENT live MC (or the caller's hint when it
+            # wins the reconcile) - never below the real price, so no fake X
+            # can fire from a retried call. Mark it confirmed when the MC is
+            # a real live read: the instant path's own 48s confirm task ends
+            # in the same state for live entries, and the main bot's
+            # monitoring needs entry_confirmed before it posts X alerts.
+            _confirmed = bool(_live_mc > 0 and not _dex.get("_mc_is_fdv"))
+            _rec.update({
+                "symbol": _dex.get("symbol", ""),
+                "chain": _dex.get("chain", _chain_guess),
+                "ca": _final_ca,
+                "entry_mc": _entry_mc,
+                "entry_price": _entry_price,
+                "entry_fmt": fmt_mc(_entry_mc) if _entry_mc > 0 else _dex.get("mcap_fmt", "N/A"),
+                "entry_src": _src,
+                "entry_locked": True,
+                "entry_confirmed": _confirmed,
+                "dex_pending": False,
+                "alert_pending": False,
+            })
+            _save_tracked()
+            _final_chain = _dex.get("chain", _chain_guess)
+            _final_fmt = _rec.get("entry_fmt") or _dex.get("mcap_fmt", "N/A")
+            _final_symbol = _dex.get("symbol", "")
+            await rt_enqueue_dropped(bot, _chan, _msg_id, _final_ca,
+                                     _final_chain, _final_fmt, _final_symbol)
+            logger.info(f"retrypending: posted late alert {_final_symbol} "
+                        f"{_final_fmt} @{_chan} ca={_ca[:12]}...")
+            _posted.append((_chan, _final_symbol, _ca))
+        except Exception as _e:
+            logger.warning(f"retrypending: retry failed @{_chan} ca={_ca[:12]}...: {_e}")
+            _still.append((_chan, _rec.get("symbol", ""), _ca))
+    return (len(_pending), len(_posted), len(_still), _posted, _still)
+
+
+async def _rt_retry_pending_loop(bot):
+    """DROPBOT_RETRYPENDING_NOV25: every 5 min, retry dropped calls that
+    were skipped for missing dex data. Cheap: usually zero pending calls,
+    so the pass is a single dict scan and no network at all. A pass that
+    is still running is never overlapped by the next tick."""
+    while True:
+        try:
+            await asyncio.sleep(300)
+            if globals().get("_RETRYPENDING_RUNNING"):
+                logger.info("retrypending: previous pass still running, skipping this tick")
+                continue
+            globals()["_RETRYPENDING_RUNNING"] = True
+            try:
+                _n, _p, _s, _pl, _sl = await _retry_pending_once(bot)
+            finally:
+                globals()["_RETRYPENDING_RUNNING"] = False
+            if _n:
+                logger.info(f"retrypending pass: {_n} retried, {_p} posted, {_s} still pending")
+        except asyncio.CancelledError:
+            return
+        except Exception as _e:
+            logger.debug(f"retrypending loop: {_e}")
+
+
+async def _rt_owner_updates_loop(bot):
+    """DROPBOT_RETRYPENDING_NOV25: listen for /retrypending on the dropbot's
+    own Bot API token (@wizdroppedbot). Owner-only: only OWNER_IDS may
+    trigger a pass; everyone else is ignored silently. Long-poll via
+    get_updates - nothing else polls this token, so no conflict."""
+    _offset = None
+    while True:
+        try:
+            _updates = await bot.get_updates(offset=_offset, timeout=25)
+        except asyncio.CancelledError:
+            return
+        except Exception as _e:
+            logger.debug(f"owner updates poll: {_e}")
+            await asyncio.sleep(5)
+            continue
+        for _u in _updates or []:
+            try:
+                _offset = _u.update_id + 1
+            except Exception:
+                continue
+            try:
+                _msg = getattr(_u, "message", None)
+                if not _msg:
+                    continue
+                _text = (getattr(_msg, "text", "") or "").strip()
+                if not _text.startswith("/retrypending"):
+                    continue
+                _from = getattr(_msg, "from_user", None)
+                _uid = getattr(_from, "id", None) if _from else None
+                if _uid not in OWNER_IDS:
+                    continue
+                _chat_id = getattr(_msg, "chat_id", None)
+                if not _chat_id:
+                    continue
+                # DROPBOT_RETRYPENDING_REPLYFIX_NOV25: receipt + reply are
+                # now logged at INFO/ERROR (was debug-only, so a failed
+                # reply was invisible in the normal log).
+                _chat = getattr(_msg, "chat", None)
+                _chat_type = getattr(_chat, "type", "?") if _chat else "?"
+                logger.info(f"retrypending: /retrypending from {_uid} "
+                            f"in chat {_chat_id} ({_chat_type})")
+                _n, _p, _s, _pl, _sl = await _retry_pending_once(bot)
+                if _n == 0:
+                    _reply = "No pending calls - nothing to retry."
+                else:
+                    _lines = [f"Retried {_n} pending call(s): {_p} posted, {_s} still pending."]
+                    for _ch, _sym, _ca in _pl:
+                        _lines.append(f"Posted: ${_sym or '?'} @{_ch} ({str(_ca)[:8]}...)")
+                    for _ch, _sym, _ca in _sl:
+                        _lines.append(f"Still pending: ${_sym or '?'} @{_ch} ({str(_ca)[:8]}...)")
+                    _reply = "\n".join(_lines)
+                try:
+                    await bot.send_message(chat_id=_chat_id, text=_reply)
+                    logger.info(f"retrypending: reply sent to {_chat_id} "
+                                f"({_n} retried, {_p} posted, {_s} pending)")
+                except Exception as _e:
+                    logger.error(f"retrypending: REPLY FAILED to {_chat_id}: "
+                                 f"{type(_e).__name__}: {_e}")
+            except Exception as _e:
+                logger.debug(f"owner updates handle: {_e}")
+
+
 async def _process_new_call(bot, channel: str, msg_id, text: str, post_date=None):
     """Process a single new message for a tracked channel.
     Zero blocking — track instantly, dex filled later by milestone_job.
@@ -4387,6 +4662,7 @@ async def _process_new_call(bot, channel: str, msg_id, text: str, post_date=None
         result = extract_ca(text) if text else None
         if not result:
             result = extract_ca_from_links(text) if text else None
+        logger.info(f"PC-DBG @{channel}/{msg_id_str} extract_ca -> {result}")
         if not result:
             return False
         if not is_call_message(text):
@@ -4411,6 +4687,7 @@ async def _process_new_call(bot, channel: str, msg_id, text: str, post_date=None
         call_key = f"{channel}_{ca}"
         if call_key in tracked_calls:
             return False
+        logger.info(f"PC-DBG @{channel}/{msg_id_str} dedup passed ca={ca[:12]}...")
 
         # FIX (2026-10-21, JPMD @christophersalpha 9607/9635/9645): the call key uses the CA
         # as first posted (often a PAIR address). Once resolved, tracked_calls[key]["ca"]
@@ -4691,6 +4968,16 @@ async def _process_new_call(bot, channel: str, msg_id, text: str, post_date=None
                         # a usable MC hint from the post (src="post") are unaffected
                         # and still post with zero delay.
                         _entry_confirmed = _src not in ("live", "live_fdv", "post_unconfirmed")
+                        # GUARD_DUST_DEC01: never trust a dust entry (< $500).
+                        # A dust first read manufactures fake huge X later
+                        # (post 120986, UM token). If live is >= $500, trust
+                        # live; either way force unconfirmed so monbot gates
+                        # X alerts until the confirm loop corrects the entry.
+                        if _entry_mc < 500:
+                            if _live_mc >= 500:
+                                _entry_mc, _src = _live_mc, "live"
+                                logger.info(f"GUARD_DUST entry lifted to live {fmt_mc(_entry_mc)} @{channel}")
+                            _entry_confirmed = False
                         # FIX (2026-09-30, BABYBUN/@spawnscalls 6.9K-vs-40K incident): RH-only
                         # safeguards below keyed off chain_guess, which is just "EVM" at first
                         # sight of an 0x address — so RH tokens skipped the strict pre-post
@@ -5139,14 +5426,23 @@ async def setup_realtime_monitoring(bot):
                     _sid = _get_saved_channel_id(ch)
                     if _sid:
                         try:
-                            ent = await asyncio.wait_for(userbot_client.get_entity(_sid), timeout=10)
+                            # PEERCHANNEL_RESOLVE_DEC01: a bare channel id is read as a
+                            # USER by Telethon (PeerUser) and always fails. Wrap it in
+                            # PeerChannel so get_entity resolves the channel.
+                            from telethon.tl.types import PeerChannel as _PC
+                            ent = await asyncio.wait_for(userbot_client.get_entity(_PC(int(_sid))), timeout=10)
                         except Exception:
                             ent = None
                     if ent is None:
                         ent = await asyncio.wait_for(userbot_client.get_entity(ch), timeout=10)
                     if ent is not None and getattr(ent, "id", None):
                         _save_channel_id(ch, ent.id)
-                except Exception:
+                except Exception as _e0:
+                    # PEERCHANNEL_RESOLVE_DEC01: FloodWait on ResolveUsername means
+                    # Telegram is rate-limiting us. Do not hammer it with a join +
+                    # a second resolve - give up on this channel for now.
+                    if "FloodWait" in type(_e0).__name__ or "wait of" in str(_e0):
+                        return None
                     ent = None
                 await asyncio.sleep(0.5)
                 try:
@@ -5276,6 +5572,7 @@ async def setup_realtime_monitoring(bot):
                 if msg_id in seen_message_ids[username]:
                     return
                 # NOTE: do NOT add to seen here — _process_new_call owns that state
+                logger.info(f"RT-DBG @{username}/{msg_id} text={(text or '')[:60]!r}")
                 await _process_new_call(_bot_ref, username, msg_id, text, getattr(event, "date", None))
             except (RuntimeError, TypeError) as e:
                 # Telethon v1.44.0 internal errors — log only, don't re-raise
@@ -5350,6 +5647,14 @@ async def _dropbot_main():
                      "DROPBOT_SESSION check karo (README dekho).")
         return
     await setup_realtime_monitoring(bot)
+    # DROPBOT_RETRYPENDING_NOV25: retry loop + owner /retrypending listener
+    # (guarded so a re-invoked main never spawns a 2nd copy of either).
+    _rp_existing = globals().get("_RT_RETRYPENDING_TASK")
+    if _rp_existing is None or _rp_existing.done():
+        globals()["_RT_RETRYPENDING_TASK"] = asyncio.create_task(_rt_retry_pending_loop(bot))
+    _ou_existing = globals().get("_RT_OWNER_UPDATES_TASK")
+    if _ou_existing is None or _ou_existing.done():
+        globals()["_RT_OWNER_UPDATES_TASK"] = asyncio.create_task(_rt_owner_updates_loop(bot))
     logger.info("dropbot LIVE — dropped calls ke liye ready")
     stop = asyncio.Event()
     try:
@@ -5371,3 +5676,15 @@ if __name__ == "__main__":
         asyncio.run(_dropbot_main())
     except KeyboardInterrupt:
         logger.info("dropbot stopped (Ctrl+C)")
+
+# HYPE_CHAIN_BOTS_NOV30 applied
+
+# HYPE_CHAIN_SUPPORT_NOV30 applied
+
+# MONAD_CHAIN_BOTS_NOV30 applied
+
+# MONAD_CHAIN_SUPPORT_NOV30 applied
+
+# ELYSIUM_CHAIN_BOTS_NOV30 applied
+
+# ELYSIUM_CHAIN_SUPPORT_NOV30 applied
