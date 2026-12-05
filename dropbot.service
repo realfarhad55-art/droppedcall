@@ -1,0 +1,15 @@
+[Unit]
+Description=WizardScan dropped-call bot (dropbot)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/dropbot
+ExecStart=/opt/dropbot/venv/bin/python dropbot.py
+Restart=on-failure
+RestartSec=10
+Environment=DROPBOT_ENV=/opt/dropbot/.env
+
+[Install]
+WantedBy=multi-user.target
